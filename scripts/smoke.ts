@@ -66,7 +66,7 @@ await check('M6: installable (manifest, service worker, icons)', async () => {
   const m = await call('GET', '/manifest.webmanifest');
   expect(m.status === 200 && m.json?.name === 'Notey' && m.json.icons?.length >= 3, `manifest ${m.status}`);
   const sw = await call('GET', '/sw.js');
-  expect(sw.status === 200 && /javascript/.test(sw.type) && sw.text.includes('index.html'), `sw.js ${sw.status} ${sw.type}`);
+  expect(sw.status === 200 && /javascript/.test(sw.type) && sw.text.includes('notey-pages'), `sw.js ${sw.status} ${sw.type}`);
   const icon = await fetch(`${base}/icons/icon-192.png`);
   expect(icon.status === 200 && (icon.headers.get('content-type') ?? '').includes('image/png'), `icon ${icon.status}`);
 });
