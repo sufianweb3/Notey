@@ -34,12 +34,14 @@ const SECTIONS: { type: PinType; label: string }[] = [
  */
 function Sortable({ id, label, card, children }: { id: string; label: string; card?: boolean; children: ReactNode }) {
   const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id });
+  // In the task list the wrapper is the list item (TaskRow renders as a div inside it).
+  const Item = card ? 'div' : 'li';
   return (
-    <div
+    <Item
       ref={setNodeRef}
       onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
-      className={cn('group/pin relative', isDragging && 'z-10 opacity-80')}
+      className={cn('group/pin relative', !card && 'border-b border-border last:border-0', isDragging && 'z-10 opacity-80')}
     >
       {children}
       <button
@@ -55,7 +57,7 @@ function Sortable({ id, label, card, children }: { id: string; label: string; ca
       >
         <GripVertical className="size-3.5" strokeWidth={1.5} aria-hidden />
       </button>
-    </div>
+    </Item>
   );
 }
 
@@ -122,7 +124,7 @@ function ImportantView() {
                       <ul className="flex flex-col">
                         {items.map((p) => (
                           <Sortable key={p.id} id={p.id} label={p.title || 'task'}>
-                            {p.task && <TaskRow ws={ws} task={p.task} showProject />}
+                            {p.task && <TaskRow ws={ws} task={p.task} showProject as="div" />}
                           </Sortable>
                         ))}
                       </ul>

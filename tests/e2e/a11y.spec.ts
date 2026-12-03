@@ -24,8 +24,9 @@ async function seed(page: Page, ws: string) {
       ],
     },
   });
-  await page.request.post(api('/tasks'), { data: { title: 'Call Rafi about the launch', dueDate: new Date().toISOString().slice(0, 10) } });
+  const task = (await (await page.request.post(api('/tasks'), { data: { title: 'Call Rafi about the launch', dueDate: new Date().toISOString().slice(0, 10) } })).json()).task;
   await page.request.post(api('/pins'), { data: { itemType: 'page', itemId: doc.id } });
+  await page.request.post(api('/pins'), { data: { itemType: 'task', itemId: task.id } });
   return doc.id as string;
 }
 

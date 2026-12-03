@@ -54,11 +54,14 @@ export function TaskRow({
   task,
   showProject,
   dragHandle,
+  as: Row = 'li',
 }: {
   ws: string;
   task: Task;
   showProject?: boolean;
   dragHandle?: ReactNode;
+  /** 'div' when a wrapper (the Important page's sortable item) is already the list item. */
+  as?: 'li' | 'div';
 }) {
   const m = useTaskMutations(ws);
   const pins = usePins(ws);
@@ -87,7 +90,7 @@ export function TaskRow({
   }
 
   return (
-    <li
+    <Row
       className="group relative flex min-h-row items-center gap-2 border-b border-border pr-1 last:border-0"
       onClick={(e) => {
         if (e.target === e.currentTarget || (e.target as HTMLElement).closest('[data-open]')) openTask(task.id);
@@ -170,6 +173,6 @@ export function TaskRow({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </span>
-    </li>
+    </Row>
   );
 }
