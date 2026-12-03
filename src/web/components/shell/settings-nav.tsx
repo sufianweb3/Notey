@@ -3,6 +3,7 @@ import { cn } from '@web/lib/cn';
 
 const TABS = [
   { to: '/settings/workspaces', label: 'Workspaces' },
+  { to: '/settings/ai', label: 'AI' },
   { to: '/settings/ai-access', label: 'AI access' },
 ] as const;
 

@@ -7,6 +7,7 @@ import {
   defaultInlineContentSpecs,
 } from '@blocknote/core';
 import { Callout, InlineMath, MathBlock, MermaidBlock, PageLink } from './blocks';
+import { AiDraftBlock } from '@web/components/ai/editor-ai';
 import { ChartBlock } from './chart-block';
 import { PageEmbedBlock } from './embed-block';
 import { TaskBlock } from './task-block';
@@ -26,6 +27,7 @@ export const schema = BlockNoteSchema.create({
     task: TaskBlock(),
     chart: ChartBlock(),
     pageEmbed: PageEmbedBlock(),
+    aiDraft: AiDraftBlock(),
   },
   inlineContentSpecs: {
     ...defaultInlineContentSpecs,

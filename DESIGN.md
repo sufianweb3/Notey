@@ -347,6 +347,14 @@ Rules: no animation on `⌘K` open via keyboard after the first time in a sessio
 
 Sentence case. Buttons are verb + object. No "please", no "Oops", no exclamation marks. Errors say what happened and how to fix it: "Couldn't save. Check your connection and try again." Terms: workspace, project, folder, page, task, pin, Important, Trash, token. Never "note" and "doc" for the same thing: the page type is **Doc**, and a "note" is just how users talk. Fixtures use realistic, diverse names (Rafi, Nadia, Mei, Tomás) and real-looking work, never lorem ipsum.
 
+## AI surfaces
+
+- **Ask AI** leads the selection toolbar (Sparkle + "Ask AI"), shown only when text is selected. Its menu: Improve writing, Fix spelling and grammar, Make shorter, Make longer, Change tone…, Translate…, Summarize, Make a table, Extract tasks, Ask anything…. Results appear in a floating card at the bottom of the viewport (level 3, `surface-overlay`, max width `doc`), so the selection stays visible.
+- **/ai block:** a level 1 card with a one-line prompt and Write; the draft streams into the card and becomes native blocks on Insert.
+- **Chat (⌘J, or "✦ AI" in the page's top bar):** a panel on the right from 600 px (`surface-overlay`, level 3, rounded, inset from the window edge), a bottom sheet at 85 dvh below. Top: "Can read" chips (page icon, title, ×) and Add page. Messages: yours on `neutral`, right-aligned; answers as rendered Markdown with Copy and Insert into page on hover (always on touch). Empty state: what it can read, plus three starters.
+- **Diff:** removed words in `on-surface-subtle` with a strike, added words on `accent-wash`.
+- **Settings › AI:** the workspace switch (on = `primary` track), then providers as rows with Test / Edit / Remove; a test result is a word plus an icon, never colour alone.
+
 ## AI states
 
 AI marker: Lucide `sparkle` (one, consistent) always paired with a verb ("Ask AI", "Summarize"). States:

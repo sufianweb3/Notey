@@ -18,7 +18,7 @@ import { contentMarkdown } from './markdown';
 import { logChange } from './changelog';
 import { actorLabel, assertCanWrite, assertWorkspaceAccess, ServiceError, type WsCtx } from './context';
 import { indexPage } from './search';
-import { snapshotIfDue } from './versions';
+import { snapshot, snapshotIfDue } from './versions';
 
 type PageRow = typeof page.$inferSelect;
 type FolderRow = typeof folder.$inferSelect;
@@ -330,8 +330,8 @@ export async function savePageContent(
   a: DbAdapter,
   ctx: WsCtx,
   id: string,
-  input: { rev: number; content: unknown },
-): Promise<{ rev: number; updatedAt: string; contentMd: string }> {
+  input: { rev: number; content: unknown; ai?: { label: string } },
+): Promise<{ rev: number; updatedAt: string; contentMd: string; versionId?: string }> {
   await assertLiveWorkspace(a, ctx);
   assertCanWrite(ctx);
   const json = JSON.stringify(input.content);
@@ -345,14 +345,17 @@ export async function savePageContent(
       updatedAt: current.updatedAt,
     });
   }
-  // Agents always snapshot first (rule 4); the owner every 5 minutes of activity.
-  await snapshotIfDue(a, ctx, current, ctx.actor.kind === 'agent' ? 'before agent edit' : 'autosave', ctx.actor.kind === 'agent');
+  // Agents and accepted AI edits always snapshot first (rule 4); the owner every 5 minutes of activity.
+  let versionId: string | undefined;
+  if (input.ai) versionId = (await snapshot(a, ctx, current, 'before AI edit')).id;
+  else await snapshotIfDue(a, ctx, current, ctx.actor.kind === 'agent' ? 'before agent edit' : 'autosave', ctx.actor.kind === 'agent');
+  const updatedBy = input.ai && ctx.actor.kind === 'user' ? `ai:${input.ai.label}` : actorLabel(ctx.actor);
   const contentMd = await contentMarkdown(a, ctx.workspaceId, current.type, input.content);
   const updatedAt = nowIso();
   const res = await a.run(
     `UPDATE page SET content_json = ?, content_md = ?, rev = rev + 1, updated_at = ?, updated_by = ?
      WHERE id = ? AND workspace_id = ? AND rev = ? AND deleted_at IS NULL`,
-    [json, contentMd, updatedAt, actorLabel(ctx.actor), id, ctx.workspaceId, input.rev],
+    [json, contentMd, updatedAt, updatedBy, id, ctx.workspaceId, input.rev],
   );
   if (res.changes === 0) {
     const latest = await livePage(a, ctx, id);
@@ -360,7 +363,7 @@ export async function savePageContent(
   }
   await indexPage(a, { id, workspaceId: ctx.workspaceId, title: current.title, contentMd });
   await logChange(a.db, ctx, 'page', id, 'update');
-  return { rev: input.rev + 1, updatedAt, contentMd };
+  return { rev: input.rev + 1, updatedAt, contentMd, ...(versionId ? { versionId } : {}) };
 }
 
 export async function duplicatePage(a: DbAdapter, ctx: WsCtx, id: string): Promise<PageDetail> {

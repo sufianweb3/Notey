@@ -14,5 +14,7 @@ export function relativeTime(iso: string, now = Date.now()): string {
 
 /** "Edited by Claude" for agent edits; null for the owner's own edits. */
 export function editedByLabel(actor: string): string | null {
-  return actor.startsWith('agent:') ? `Edited by ${actor.slice(6)}` : null;
+  if (actor.startsWith('agent:')) return `Edited by ${actor.slice(6)}`;
+  if (actor.startsWith('ai:')) return `Edited with ${actor.slice(3)}`;
+  return null;
 }

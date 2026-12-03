@@ -14,6 +14,7 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as ConnectRouteImport } from './routes/connect'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SetupRouteImport } from './routes/setup'
+import { Route as AppSettingsAiRouteImport } from './routes/_app/settings.ai'
 import { Route as AppSettingsAiAccessRouteImport } from './routes/_app/settings.ai-access'
 import { Route as AppSettingsWorkspacesRouteImport } from './routes/_app/settings.workspaces'
 import { Route as AppWWorkspaceIdRouteImport } from './routes/_app/w.$workspaceId'
@@ -46,6 +47,11 @@ const SetupRoute = SetupRouteImport.update({
   id: '/setup',
   path: '/setup',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppSettingsAiRoute = AppSettingsAiRouteImport.update({
+  id: '/settings/ai',
+  path: '/settings/ai',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsAiAccessRoute = AppSettingsAiAccessRouteImport.update({
   id: '/settings/ai-access',
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/settings/ai': typeof AppSettingsAiRoute
   '/settings/ai-access': typeof AppSettingsAiAccessRoute
   '/settings/workspaces': typeof AppSettingsWorkspacesRoute
   '/w/$workspaceId': typeof AppWWorkspaceIdRouteWithChildren
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/settings/ai': typeof AppSettingsAiRoute
   '/settings/ai-access': typeof AppSettingsAiAccessRoute
   '/settings/workspaces': typeof AppSettingsWorkspacesRoute
   '/w/$workspaceId/important': typeof AppWWorkspaceIdImportantRoute
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/connect': typeof ConnectRoute
   '/login': typeof LoginRoute
   '/setup': typeof SetupRoute
+  '/_app/settings/ai': typeof AppSettingsAiRoute
   '/_app/settings/ai-access': typeof AppSettingsAiAccessRoute
   '/_app/settings/workspaces': typeof AppSettingsWorkspacesRoute
   '/_app/w/$workspaceId': typeof AppWWorkspaceIdRouteWithChildren
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/login'
     | '/setup'
+    | '/settings/ai'
     | '/settings/ai-access'
     | '/settings/workspaces'
     | '/w/$workspaceId'
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/login'
     | '/setup'
+    | '/settings/ai'
     | '/settings/ai-access'
     | '/settings/workspaces'
     | '/w/$workspaceId/important'
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/connect'
     | '/login'
     | '/setup'
+    | '/_app/settings/ai'
     | '/_app/settings/ai-access'
     | '/_app/settings/workspaces'
     | '/_app/w/$workspaceId'
@@ -221,6 +233,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/setup'
       preLoaderRoute: typeof SetupRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_app/settings/ai': {
+      id: '/_app/settings/ai'
+      path: '/settings/ai'
+      fullPath: '/settings/ai'
+      preLoaderRoute: typeof AppSettingsAiRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/settings/ai-access': {
       id: '/_app/settings/ai-access'
@@ -302,12 +321,14 @@ const AppWWorkspaceIdRouteWithChildren = AppWWorkspaceIdRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppSettingsAiRoute: typeof AppSettingsAiRoute
   AppSettingsAiAccessRoute: typeof AppSettingsAiAccessRoute
   AppSettingsWorkspacesRoute: typeof AppSettingsWorkspacesRoute
   AppWWorkspaceIdRoute: typeof AppWWorkspaceIdRouteWithChildren
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppSettingsAiRoute: AppSettingsAiRoute,
   AppSettingsAiAccessRoute: AppSettingsAiAccessRoute,
   AppSettingsWorkspacesRoute: AppSettingsWorkspacesRoute,
   AppWWorkspaceIdRoute: AppWWorkspaceIdRouteWithChildren,

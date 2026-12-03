@@ -56,7 +56,7 @@ export function contentRoutes(deps: Deps) {
   );
   r.put('/pages/:id/content', bodyLimit({ maxSize: 2_500_000 }), json(saveContentInput), async (c) => {
     const body = c.req.valid('json');
-    return c.json(await content.savePageContent(a, ctx(c), c.req.param('id'), { rev: body.rev, content: body.content as Block[] }));
+    return c.json(await content.savePageContent(a, ctx(c), c.req.param('id'), { rev: body.rev, content: body.content as Block[], ai: body.ai }));
   });
   r.post('/pages/:id/duplicate', async (c) => c.json({ page: await content.duplicatePage(a, ctx(c), c.req.param('id')) }, 201));
   r.get('/pages/:id/markdown', async (c) => {

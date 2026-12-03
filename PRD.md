@@ -389,6 +389,18 @@ Hono app (one codebase)
 - Settings has tabs (Workspaces, AI access). Home's starter adds "Connect an AI".
 - e2e and smoke include the token flow; the full smoke creates, uses and revokes a read token on each host.
 
+**M5 (2026-12-03)**
+- **Providers are per workspace** (the `ai_provider` table carries `workspace_id`), so a key added for client A is never used in client B. Kinds: Anthropic, OpenAI, Google, OpenRouter and any OpenAI-compatible base URL (Ollama, LM Studio). The owner types the model id; Settings › AI has a Test button. The first provider is the default.
+- **Keys** are sealed with AES-256-GCM under a key derived from `NOTEY_SECRET` by HKDF (purpose-bound, fresh IV each time). Responses carry only `••••` plus the last four characters. If `NOTEY_SECRET` changes, keys can't be read and Settings says to paste them again. Provider errors are rewritten in plain words, and the key is scrubbed from any message.
+- **Built-in AI is the owner's**: `/ai/*` and `/api/workspaces/:ws/ai/*` take the session cookie only (CSRF-checked like `/api`). API and MCP tokens can't use it, and the workspace switch (Settings › AI) turns it off and hides it.
+- **Scope (CLAUDE.md rule 3):** a chat reads its own page plus pages shared with `@` / Add page, listed as removable chips; removing the chat's own page takes it out too. Selection actions and `/ai` see only the page in view. The workspace-wide search opt-in from §6.14 isn't built yet: without it nothing beyond those pages can reach a prompt. `tests/services/ai.test.ts` asserts an ungranted page's text never reaches the model, across chats, grants, revokes and selection actions.
+- **The AI never edits on its own.** Results show as a preview: a word diff for one-paragraph rewrites, rendered Markdown otherwise; Accept / Discard / Retry; Stop while streaming keeps what arrived. Accepting saves once with `ai: { label }`: the server snapshots first (`before AI edit`), sets `updated_by = ai:<provider name>` ("Edited with …") and returns the version id, which the "Undo AI edit" toast restores.
+- **What accept does:** rewrites (improve, grammar, shorter, longer, tone, translate, ask anything) replace the selected text when the result is one paragraph and the selection is unchanged, else the selected blocks. Summarize and table insert below. Extract tasks creates real tasks in the page's project and inserts task blocks. The chat's "Insert into page" adds the answer below the cursor in the open doc.
+- **AI output never brings images or HTML into a page:** image blocks are dropped before insert, and chat Markdown is sanitized (DOMPurify; no images, forms or styles), so page text can't be sent elsewhere through an image URL a prompt-injected page asked for.
+- **Streaming** is plain UTF-8 text. An error before the first token is a JSON error with a status (502 for the provider); after it, the stream ends with a marker and a message, and the client keeps the partial text. A stopped chat answer is saved as far as it got. A failed message keeps your prompt in the box.
+- Selection prompts send the selected text plus the page in view (cut at 60,000 characters per page); chats send the last 30 messages.
+- The model runner is one interface (`src/server/services/ai/runner.ts`, the Vercel AI SDK v7); tests replace it with a recorder, and e2e uses a stand-in OpenAI-compatible server (`scripts/e2e-fake-llm.mjs`).
+
 ## 14. Open questions
 
 - **Fonts:** Inter and JetBrains Mono are licensed OFL-1.1, which isn't on the CLAUDE.md allowed list (MIT, MPL-2.0, Apache-2.0, ISC). M0 names them in the font stack but bundles no font files, so browsers fall back to the system UI font. Allow OFL for fonts, or pick a font under an allowed license?

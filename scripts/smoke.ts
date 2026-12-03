@@ -205,6 +205,25 @@ if (full) {
       expect(!!meta.registration_endpoint?.endsWith('/oauth/register'), 'no OAuth metadata');
       return `tools=${tools.length}`;
     });
+    await check('M5: provider key sealed, chat grants, AI off switch', async () => {
+      const W = `/api/workspaces/${wsId}`;
+      const fakeKey = `sk-smoke-${crypto.randomUUID()}`;
+      const prov = await call('POST', `${W}/ai/providers`, { kind: 'anthropic', apiKey: fakeKey, model: 'claude-sonnet-5-5' });
+      expect(prov.status === 201 && prov.json.provider.keyHint === `••••${fakeKey.slice(-4)}`, `provider ${prov.status}`);
+      const list = await call('GET', `${W}/ai/providers`);
+      expect(!list.text.includes(fakeKey), 'provider list leaked the key');
+      const proj = await call('POST', `${W}/projects`, { name: 'Smoke M5' });
+      const pg = await call('POST', `${W}/pages`, { projectId: proj.json.project.id, type: 'doc', title: 'Smoke AI page' });
+      const other = await call('POST', `${W}/pages`, { projectId: proj.json.project.id, type: 'doc', title: 'Smoke shared page' });
+      const chat = await call('POST', `${W}/ai/chats`, { pageId: pg.json.page.id });
+      const granted = await call('POST', `${W}/ai/chats/${chat.json.chat.id}/grants`, { pageId: other.json.page.id });
+      expect(granted.json.chat?.grants?.length === 2, `grants ${granted.status}`);
+      await call('PATCH', W, { aiEnabled: false });
+      const off = await call('POST', `/ai/workspaces/${wsId}/selection`, { pageId: pg.json.page.id, action: 'improve', text: 'x' });
+      expect(off.status === 403, `AI off but selection answered ${off.status}`);
+      await call('PATCH', W, { aiEnabled: true });
+      await call('POST', `${W}/ai/providers/${prov.json.provider.id}/delete`, {});
+    });
     await check('M1: upload, sniffed type, sandboxed serve', async () => {
       const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
       const form = new FormData();

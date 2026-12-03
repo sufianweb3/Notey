@@ -1,3 +1,4 @@
+import type { AiRunner, ModelRef, RunRequest } from '../src/server/services/ai/runner';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,12 +58,13 @@ export function memoryStorage(): StorageAdapter {
   };
 }
 
-export async function makeApp(extraEnv: { NOTEY_TOKEN_RATE_LIMIT?: string } = {}) {
+export async function makeApp(extraEnv: { NOTEY_TOKEN_RATE_LIMIT?: string } = {}, ai?: AiRunner) {
   const db = await makeDb();
   const app = createApp({
     db,
     storage: memoryStorage(),
     env: { NOTEY_SECRET: 'test-secret-'.padEnd(48, 'x'), PUBLIC_URL: ORIGIN, ...extraEnv },
+    ai,
   });
   return { app, db };
 }
@@ -100,6 +102,15 @@ export function client(app: TestApp, ip = '203.0.113.7') {
     post: (p: string, b?: unknown) => call('POST', p, b ?? {}),
     patch: (p: string, b: unknown) => call('PATCH', p, b),
     put: (p: string, b: unknown) => call('PUT', p, b),
+    /** The session cookie, for requests made by hand. */
+    cookie: () => cookie,
+    /** The raw Response (for streams), with the session. */
+    raw: (method: string, path: string, body?: unknown) =>
+      app.request(`${ORIGIN}${path}`, {
+        method,
+        headers: { origin: ORIGIN, 'x-notey-client-ip': ip, cookie, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }),
     signOut: () => {
       cookie = '';
     },
@@ -161,4 +172,23 @@ export function bearer(app: TestApp, token: string | null) {
       return { status: r.status, isError: !!result?.isError, text: String(result?.content?.[0]?.text ?? ''), error: r.json?.error };
     },
   };
+}
+
+/**
+ * A model runner that records every request and streams back a fixed reply.
+ * `fail` makes it throw before the first token (like a bad key).
+ */
+export function fakeAi(reply: string[] = ['Hello', ' from', ' the model.']) {
+  const calls: { ref: ModelRef; req: RunRequest }[] = [];
+  const state = { fail: null as Error | null };
+  const runner: AiRunner = {
+    async *stream(ref, req) {
+      calls.push({ ref, req });
+      if (state.fail) throw state.fail;
+      for (const chunk of reply) yield chunk;
+    },
+  };
+  /** Everything that would have been sent to the provider, as one string. */
+  const sent = () => calls.map((c) => [c.req.system, ...c.req.messages.map((m) => m.content)].join('\n')).join('\n---\n');
+  return { runner, calls, state, sent };
 }

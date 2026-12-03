@@ -135,6 +135,8 @@ export const mindmapContent = z.object({
 export const saveContentInput = z.object({
   rev: z.number().int().min(0),
   content: z.union([docContent, canvasContent, mindmapContent]),
+  /** Set when this save applies an accepted AI edit (CLAUDE.md rule 4). */
+  ai: z.object({ label: z.string().trim().min(1).max(60) }).optional(),
 });
 
 export const itemKinds = ['project', 'folder', 'page'] as const;

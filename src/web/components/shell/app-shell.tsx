@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { House, Layers, PanelLeft, PanelLeftClose, Search, Settings, SquareCheck, Star, Trash2 } from 'lucide-react';
 import { Dialog as D, Tooltip } from 'radix-ui';
-import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { setAiPanel, useAiPanel } from '@web/lib/ai';
+
+// The chat panel (and its Markdown renderer) loads the first time you open it.
+const ChatPanel = lazy(() => import('@web/components/ai/chat-panel'));
 import { toast } from 'sonner';
 import type { PageType, Workspace } from '@shared/schemas';
 import { errorMessage } from '@web/lib/api';
@@ -153,6 +157,7 @@ function SidebarBody({
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const params = useParams({ strict: false }) as { workspaceId?: string; pageId?: string };
+  const aiPanel = useAiPanel();
   const navigate = useNavigate();
   const { data: workspaces = [] } = useQuery(workspacesQuery);
   const currentId = params.workspaceId ?? lastWorkspace();
@@ -236,6 +241,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useShortcuts([
     { combo: 'mod+k', handler: () => setCmdOpen((o) => !o) },
+    { combo: 'mod+j', handler: () => setAiPanel((o) => !o) },
     { combo: 'mod+n', handler: () => void newPage() },
     { combo: 'mod+\\', handler: toggleSidebar },
     { combo: '?', handler: () => setShortcutsOpen(true) },
@@ -396,6 +402,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       />
       <ShortcutSheet open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
       <TaskSheet ws={ws} />
+      {ws && aiPanel && (
+        <Suspense fallback={null}>
+          <ChatPanel key={params.pageId ?? 'none'} ws={ws} pageId={params.pageId ?? null} />
+        </Suspense>
+      )}
       {ws && (
         <Dialog
           open={quickAdd}

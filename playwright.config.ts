@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3100;
+const FAKE_LLM_PORT = 4011;
 
 export default defineConfig({
   testDir: 'tests/e2e',
@@ -16,10 +17,14 @@ export default defineConfig({
   // A throwaway data dir per run, against the production Node build.
   webServer: process.env.E2E_BASE_URL
     ? undefined
-    : {
-        command: `node scripts/e2e-server.mjs ${PORT}`,
-        url: `http://localhost:${PORT}/api/health`,
-        reuseExistingServer: false,
-        timeout: 60_000,
-      },
+    : [
+        {
+          command: `node scripts/e2e-server.mjs ${PORT}`,
+          url: `http://localhost:${PORT}/api/health`,
+          reuseExistingServer: false,
+          timeout: 60_000,
+        },
+        // A stand-in OpenAI-compatible model, so the AI flow runs without a real key.
+        { command: `node scripts/e2e-fake-llm.mjs ${FAKE_LLM_PORT}`, port: FAKE_LLM_PORT, reuseExistingServer: false, timeout: 20_000 },
+      ],
 });

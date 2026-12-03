@@ -21,7 +21,7 @@ import {
 } from '@blocknote/react';
 import { BlockNoteView } from '@blocknote/shadcn';
 import { useQueryClient } from '@tanstack/react-query';
-import { ChartColumn, FileText, Info, ListChecks, Network, Palette, Shapes, Sigma, SquareFunction, Workflow } from 'lucide-react';
+import { ChartColumn, FileText, Info, ListChecks, Network, Palette, Shapes, Sigma, Sparkle, SquareFunction, Workflow } from 'lucide-react';
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import type { Block } from '@shared/blocks';
@@ -34,6 +34,8 @@ import { base, ck, pageTitle } from '@web/lib/content';
 import { PAGE_CHANGED, type PageChangedDetail } from '@web/lib/live';
 import { useResolvedTheme } from '@web/lib/prefs';
 import { upload } from '@web/lib/upload';
+import { aiBlocks, AiProvider, AskAiButton, SelectionPanel, type AiEditorApi, type SelectionSnapshot } from '@web/components/ai/editor-ai';
+import { setAiInsertTarget, useAiStatus } from '@web/lib/ai';
 import { schema, type NoteyEditor, type NoteyPartialBlock } from './schema';
 
 export type SaveState = 'saved' | 'saving' | 'error' | 'offline';
@@ -44,7 +46,7 @@ const QUIET_MS = 2_500; // no typing for this long = safe to apply a remote edit
 
 // ── Slash menu ──────────────────────────────────────────────────────────────
 
-function slashItems(editor: NoteyEditor): DefaultReactSuggestionItem[] {
+function slashItems(editor: NoteyEditor, ai: boolean): DefaultReactSuggestionItem[] {
   const defaults = getDefaultReactSlashMenuItems(editor).filter((i) => !/video|audio|toggle heading/i.test(i.title));
   const custom: DefaultReactSuggestionItem[] = [
     {
@@ -123,6 +125,15 @@ function slashItems(editor: NoteyEditor): DefaultReactSuggestionItem[] {
       onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: 'pageEmbed', props: { kind: 'mindmap' } }),
     },
   ];
+  if (ai)
+    custom.unshift({
+      title: 'Ask AI',
+      subtext: 'Draft with AI from a prompt; nothing changes until you insert it',
+      aliases: ['ai', 'write', 'draft', 'generate', 'claude', 'gpt'],
+      group: 'Basic blocks',
+      icon: <Sparkle size={18} strokeWidth={1.5} />,
+      onItemClick: () => insertOrUpdateBlockForSlashMenu(editor, { type: 'aiDraft' }),
+    });
   // Keep BlockNote's grouping; ours slot into Basic and Advanced.
   const all = [...defaults, ...custom];
   const order = ['Headings', 'Basic blocks', 'Media', 'Advanced', 'Others'];
@@ -183,6 +194,7 @@ function ColorMenu() {
 function Toolbar() {
   return (
     <FormattingToolbar>
+      <AskAiButton key="ai" />
       <BlockTypeSelect key="type" />
       <FileCaptionButton key="caption" />
       <FileReplaceButton key="replace" />
@@ -253,6 +265,7 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
   const inFlight = useRef(false);
   const lastEdit = useRef(0);
   const applyingRemote = useRef(false);
+  const applyingAi = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const retryDelay = useRef(2_000);
   const [conflict, setConflict] = useState<{ by: string } | null>(null);
@@ -264,22 +277,33 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
     timer.current = setTimeout(() => void save(), ms);
   };
 
-  async function save() {
-    if (inFlight.current || !dirty.current || conflictRef.current) return;
+  async function save(opts: { ai?: string } = {}): Promise<string | undefined> {
+    if (inFlight.current || (!dirty.current && !opts.ai) || conflictRef.current) return;
     dirty.current = false;
     inFlight.current = true;
     onSaveState('saving');
     try {
-      const res = await api<{ rev: number; updatedAt: string; contentMd: string }>(`${base(ws)}/pages/${page.id}/content`, {
+      const res = await api<{ rev: number; updatedAt: string; contentMd: string; versionId?: string }>(`${base(ws)}/pages/${page.id}/content`, {
         method: 'PUT',
-        body: { rev: rev.current, content: editor.document },
+        body: { rev: rev.current, content: editor.document, ...(opts.ai ? { ai: { label: opts.ai } } : {}) },
       });
       rev.current = res.rev;
       retryDelay.current = 2_000;
       qc.setQueryData<PageDetail>(ck.page(ws, page.id), (old) =>
-        old ? { ...old, rev: res.rev, updatedAt: res.updatedAt, contentMd: res.contentMd, content: editor.document as unknown[] } : old,
+        old
+          ? {
+              ...old,
+              rev: res.rev,
+              updatedAt: res.updatedAt,
+              contentMd: res.contentMd,
+              content: editor.document as unknown[],
+              // Who wrote last decides the "Edited by" line: now you, or the AI you just accepted.
+              updatedBy: opts.ai ? `ai:${opts.ai}` : old.updatedBy.startsWith('user:') ? old.updatedBy : 'user:you',
+            }
+          : old,
       );
       onSaveState(dirty.current ? 'saving' : 'saved');
+      return res.versionId;
     } catch (e) {
       dirty.current = true;
       if (e instanceof ApiError && e.status === 409) {
@@ -298,7 +322,7 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
 
   useEffect(() => {
     const unsubscribe = editor.onChange(() => {
-      if (applyingRemote.current) return;
+      if (applyingRemote.current || applyingAi.current) return;
       dirty.current = true;
       lastEdit.current = Date.now();
       schedule();
@@ -400,6 +424,115 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
     }
   }
 
+  // ── Built-in AI: accept = one AI-marked save (snapshot first), Undo restores it ──
+  const aiStatus = useAiStatus(ws);
+  const aiLabel = aiStatus.providers[0]?.label ?? 'AI';
+  const [selectionAi, setSelectionAi] = useState<SelectionSnapshot | null>(null);
+
+  async function applyAi(mutate: () => string[] | void) {
+    // Your own unsaved typing goes in first, so the AI save holds only the AI's change.
+    clearTimeout(timer.current);
+    for (let i = 0; inFlight.current && i < 100; i++) await new Promise((r) => setTimeout(r, 50));
+    if (dirty.current) await save();
+    applyingAi.current = true;
+    let changed: string[] | void;
+    try {
+      changed = mutate();
+    } finally {
+      applyingAi.current = false;
+    }
+    dirty.current = true;
+    const versionId = await save({ ai: aiLabel });
+    for (const id of changed ?? []) {
+      const el = document.querySelector(`.notey-editor [data-id="${id}"]`);
+      el?.classList.add('notey-ai-applied');
+      setTimeout(() => el?.classList.remove('notey-ai-applied'), 700);
+    }
+    toast('AI edit applied', {
+      duration: 8000,
+      action: versionId
+        ? {
+            label: 'Undo AI edit',
+            onClick: () =>
+              void api<{ page: PageDetail }>(`${base(ws)}/pages/${page.id}/versions/${versionId}/restore`, { body: {} }).then(
+                ({ page: restored }) => {
+                  load(restored);
+                  const first = editor.document[0];
+                  if (first) editor.setTextCursorPosition(first, 'start');
+                },
+                () => toast.error("Couldn't undo. Open page history to restore the version before the AI edit."),
+              ),
+          }
+        : undefined,
+    });
+  }
+
+  function openSelection(action: SelectionSnapshot['action']) {
+    const text = editor.getSelectedText();
+    const blocks = editor.getSelection()?.blocks ?? [editor.getTextCursorPosition().block];
+    if (!text.trim()) return void toast('Select some text first.');
+    setSelectionAi({ action, text, blockIds: blocks.map((b) => b.id) });
+  }
+
+  /** Puts an accepted selection result in place. */
+  async function acceptSelection(snap: SelectionSnapshot, text: string) {
+    const live = snap.blockIds.filter((id) => editor.getBlock(id));
+    const anchor = live.at(-1) ?? editor.document.at(-1)?.id;
+    if (snap.action === 'tasks') {
+      const titles = text
+        .split('\n')
+        .map((l) => l.replace(/^\s*[-*]\s*(\[[ xX]\]\s*)?/, '').trim())
+        .filter(Boolean)
+        .slice(0, 50);
+      if (!titles.length) return void toast('No tasks found in that text.');
+      const tree = qc.getQueryData<Tree>(ck.tree(ws));
+      const projectId = tree?.pages.find((p) => p.id === page.id)?.projectId ?? null;
+      const made: string[] = [];
+      for (const title of titles) {
+        const { task } = await api<{ task: { id: string } }>(`${base(ws)}/tasks`, { body: { title: title.slice(0, 300), projectId, pageId: projectId ? page.id : null } });
+        made.push(task.id);
+      }
+      void qc.invalidateQueries({ queryKey: ['ws', ws, 'tasks'] });
+      return applyAi(() => {
+        if (!anchor) return;
+        return editor.insertBlocks(made.map((taskId) => ({ type: 'task', props: { taskId } })) as never, anchor, 'after').map((b) => b.id);
+      });
+    }
+    const blocks = aiBlocks(text);
+    if (!blocks.length) return;
+    if (snap.action === 'summarize' || snap.action === 'table') {
+      return applyAi(() => (anchor ? editor.insertBlocks(blocks as never, anchor, 'after').map((b) => b.id) : undefined));
+    }
+    // Rewrites: one paragraph replaces just the selected text; more replaces the selected blocks.
+    const sameSelection = editor.getSelectedText() === snap.text;
+    if (blocks.length === 1 && blocks[0]!.type === 'paragraph' && sameSelection) {
+      return applyAi(() => {
+        editor.insertInlineContent((blocks[0]!.content ?? []) as never);
+        return live;
+      });
+    }
+    if (!live.length) return applyAi(() => (anchor ? editor.insertBlocks(blocks as never, anchor, 'after').map((b) => b.id) : undefined));
+    return applyAi(() => editor.replaceBlocks(live, blocks as never).insertedBlocks.map((b) => b.id));
+  }
+
+  const aiApi: AiEditorApi = { ws, pageId: page.id, status: aiStatus.status, providerLabel: aiLabel, applyAi, openSelection };
+
+  // The chat panel inserts answers into the open doc through this.
+  useEffect(() => {
+    setAiInsertTarget({
+      pageId: page.id,
+      insertMarkdown: async (md) => {
+        const blocks = aiBlocks(md);
+        if (!blocks.length) return;
+        await applyAi(() => {
+          const at = editor.getTextCursorPosition().block;
+          return editor.insertBlocks(blocks as never, at, 'after').map((b) => b.id);
+        });
+      },
+    });
+    return () => setAiInsertTarget(null);
+  });
+
   // ── [[ opens the page-link menu, ⌘⇧V pastes plain text ──────────────────
   function onKeyDownCapture(e: React.KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'v') plainPaste.current = true;
@@ -447,9 +580,10 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
           if (img && img.closest('.bn-visual-media')) setZoom(img.getAttribute('src'));
         }}
       >
+        <AiProvider value={aiApi}>
         <BlockNoteView editor={editor} theme={theme} formattingToolbar={false} slashMenu={false} className="notey-editor">
           <FormattingToolbarController formattingToolbar={Toolbar} />
-          <SuggestionMenuController triggerCharacter="/" getItems={async (q) => filterSuggestionItems(slashItems(editor), q)} />
+          <SuggestionMenuController triggerCharacter="/" getItems={async (q) => filterSuggestionItems(slashItems(editor, aiStatus.status !== 'off'), q)} />
           <SuggestionMenuController
             triggerCharacter="@"
             getItems={async (q) => {
@@ -467,7 +601,19 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
             }}
           />
         </BlockNoteView>
+        </AiProvider>
       </div>
+      {selectionAi && (
+        <SelectionPanel
+          key={`${selectionAi.action}:${selectionAi.text.length}`}
+          snap={selectionAi}
+          ws={ws}
+          pageId={page.id}
+          status={aiStatus.status}
+          onAccept={(text) => acceptSelection(selectionAi, text)}
+          onClose={() => setSelectionAi(null)}
+        />
+      )}
       <Dialog open={!!zoom} onOpenChange={(o) => !o && setZoom(null)} title="Image" className="sm:w-[min(1100px,calc(100vw-var(--spacing-8)))]">
         {zoom && <img src={zoom} alt="" className="max-h-[75dvh] w-full rounded-md object-contain" />}
       </Dialog>

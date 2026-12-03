@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router';
-import { ClipboardCopy, CloudOff, Ellipsis, FileImage, History, ListTree, ScrollText, Star, TriangleAlert } from 'lucide-react';
+import { ClipboardCopy, CloudOff, Ellipsis, FileImage, History, ListTree, ScrollText, Sparkle, Star, TriangleAlert } from 'lucide-react';
+import { setAiPanel, useAiPanel, useAiStatus } from '@web/lib/ai';
 import { DropdownMenu, Popover } from 'radix-ui';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -95,6 +96,8 @@ function PageView() {
   const [history, setHistory] = useState(false);
   const [moving, setMoving] = useState(false);
   const editor = useRef<EditorHandle>(null);
+  const aiStatus = useAiStatus(ws);
+  const aiOpen = useAiPanel();
   const canvas = useRef<CanvasHandle>(null);
   const mindmap = useRef<MindmapHandle>(null);
   const [describe, setDescribe] = useState<{ summary: string; lines: string[] } | null>(null);
@@ -213,6 +216,12 @@ function PageView() {
               </DropdownMenu.Trigger>
               <ItemDropdownContent kind="page" onAction={act} pinned={pinned} extra={extra} />
             </DropdownMenu.Root>
+            {aiStatus.status !== 'off' && (
+              <Button variant="ghost" size="sm" aria-pressed={aiOpen} title={`Ask AI (${modKey}J)`} onClick={() => setAiPanel((o) => !o)} className="gap-1.5 text-on-surface-muted">
+                <Sparkle className="size-4" strokeWidth={1.5} aria-hidden />
+                <span className="hidden sm:inline">AI</span>
+              </Button>
+            )}
           </>
         }
       />
