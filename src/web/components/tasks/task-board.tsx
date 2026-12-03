@@ -1,5 +1,5 @@
 import { DndContext, DragOverlay, PointerSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
-import { useState } from 'react';
+import { useState, type PointerEventHandler } from 'react';
 import type { Task, TaskStatus } from '@shared/schemas';
 import { cn } from '@web/lib/cn';
 import { openTask, useTaskMutations } from '@web/lib/tasks';
@@ -14,21 +14,18 @@ const COLUMNS: { status: TaskStatus; label: string }[] = [
 
 function Card({ ws, task, overlay }: { ws: string; task: Task; overlay?: boolean }) {
   const m = useTaskMutations(ws);
-  const { setNodeRef, listeners, attributes, isDragging } = useDraggable({ id: task.id, disabled: overlay });
+  // Drag with a pointer anywhere on the card; the card itself isn't a control
+  // (its checkbox and title are), so keyboard users change status in the sheet.
+  const { setNodeRef, listeners, isDragging } = useDraggable({ id: task.id, disabled: overlay });
   const done = task.status === 'done';
   return (
     <div
       ref={setNodeRef}
-      {...listeners}
-      {...attributes}
-      role="button"
-      tabIndex={0}
-      aria-label={`${task.title}. Open details`}
+      onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
       onClick={() => openTask(task.id)}
-      onKeyDown={(e) => e.key === 'Enter' && openTask(task.id)}
       className={cn(
-        'flex cursor-grab flex-col gap-2 rounded-lg bg-surface-raised px-3 py-2.5 ring-1 ring-border ring-inset outline-none',
-        'focus-visible:ring-2 focus-visible:ring-primary',
+        'flex cursor-grab flex-col gap-2 rounded-lg bg-surface-raised px-3 py-2.5 ring-1 ring-border ring-inset',
+        'has-[button:focus-visible]:ring-2 has-[button:focus-visible]:ring-primary',
         isDragging && 'opacity-40',
         overlay && 'shadow-2',
       )}
@@ -40,9 +37,17 @@ function Card({ ws, task, overlay }: { ws: string; task: Task; overlay?: boolean
           className="-mt-0.5 -ml-1"
           onToggle={() => (done ? m.uncomplete.mutate(task.id) : m.complete.mutate(task))}
         />
-        <span className={cn('min-w-0 flex-1 text-body [overflow-wrap:anywhere]', done ? 'text-on-surface-subtle line-through' : 'text-on-surface')}>
+        <button
+          type="button"
+          tabIndex={overlay ? -1 : undefined}
+          onClick={(e) => {
+            e.stopPropagation();
+            openTask(task.id);
+          }}
+          className={cn('min-w-0 flex-1 cursor-grab text-left text-body outline-none [overflow-wrap:anywhere]', done ? 'text-on-surface-subtle line-through' : 'text-on-surface')}
+        >
           {task.title}
-        </span>
+        </button>
       </div>
       <TaskMeta task={task} ws={ws} showProject />
     </div>

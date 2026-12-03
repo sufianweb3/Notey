@@ -62,6 +62,14 @@ await check('SPA fallback for a client route', async () => {
   const r = await call('GET', '/settings/workspaces');
   expect(r.status === 200 && r.text.includes('id="root"'), `status ${r.status}`);
 });
+await check('M6: installable (manifest, service worker, icons)', async () => {
+  const m = await call('GET', '/manifest.webmanifest');
+  expect(m.status === 200 && m.json?.name === 'Notey' && m.json.icons?.length >= 3, `manifest ${m.status}`);
+  const sw = await call('GET', '/sw.js');
+  expect(sw.status === 200 && /javascript/.test(sw.type) && sw.text.includes('index.html'), `sw.js ${sw.status} ${sw.type}`);
+  const icon = await fetch(`${base}/icons/icon-192.png`);
+  expect(icon.status === 200 && (icon.headers.get('content-type') ?? '').includes('image/png'), `icon ${icon.status}`);
+});
 await check('health, migrations applied', async () => {
   const r = await call('GET', '/api/health');
   expect(r.status === 200 && r.json.ok === true && r.json.migrations >= 1, JSON.stringify(r.json));
@@ -223,6 +231,14 @@ if (full) {
       expect(off.status === 403, `AI off but selection answered ${off.status}`);
       await call('PATCH', W, { aiEnabled: true });
       await call('POST', `${W}/ai/providers/${prov.json.provider.id}/delete`, {});
+    });
+    await check('M6: workspace export pages and tasks', async () => {
+      const W = `/api/workspaces/${wsId}`;
+      const pages = await call('GET', `${W}/export/pages`);
+      expect(pages.status === 200 && Array.isArray(pages.json.pages) && pages.json.pages.length > 0, `pages ${pages.status}`);
+      const tasks = await call('GET', `${W}/export/tasks`);
+      expect(tasks.status === 200 && Array.isArray(tasks.json.tasks), `tasks ${tasks.status}`);
+      return `pages=${pages.json.pages.length} tasks=${tasks.json.tasks.length}`;
     });
     await check('M1: upload, sniffed type, sandboxed serve', async () => {
       const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);

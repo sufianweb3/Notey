@@ -4,6 +4,7 @@ import { House, Layers, PanelLeft, PanelLeftClose, Search, Settings, SquareCheck
 import { Dialog as D, Tooltip } from 'radix-ui';
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { setAiPanel, useAiPanel } from '@web/lib/ai';
+import { clearLaunchAction, launchAction } from '@web/lib/pwa';
 
 // The chat panel (and its Markdown renderer) loads the first time you open it.
 const ChatPanel = lazy(() => import('@web/components/ai/chat-panel'));
@@ -25,6 +26,7 @@ import { CommandMenu } from './command-menu';
 import { NameDialog } from './name-dialog';
 import { ProjectTree } from './project-tree';
 import { ShortcutSheet } from './shortcut-sheet';
+import { TabBar } from './tab-bar';
 import { WorkspaceSwitcher } from './workspace-switcher';
 
 type ShellActions = { openSearch: () => void; newPage: (type?: PageType) => void; newProject: () => void; newTask: () => void };
@@ -153,7 +155,7 @@ function SidebarBody({
 /**
  * App shell (DESIGN.md § Layout): full sidebar from 840 px (collapsible to a
  * 52 px rail with a peek panel, resizable 200–360 px), the rail at 600–839 px,
- * and a top bar with a sheet below 600 px.
+ * and below 600 px a top bar (projects sheet, workspace) plus the bottom tab bar.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const params = useParams({ strict: false }) as { workspaceId?: string; pageId?: string };
@@ -172,7 +174,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const width = Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Number(usePref(PREF.sidebarWidth, String(SIDEBAR_DEFAULT))) || SIDEBAR_DEFAULT));
   const mode = wide ? (pref === 'collapsed' ? 'rail' : 'full') : medium ? 'rail' : 'compact';
 
-  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(() => launchAction() === 'search');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [peekOpen, setPeekOpen] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -204,6 +206,9 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useLiveRefresh(ws);
 
+  // Home-screen shortcuts (New task, Search) open once, with the shell.
+  useEffect(() => clearLaunchAction(), []);
+
   // Warm the editor chunk once the app is idle, so opening a doc is instant.
   useEffect(() => {
     const id = window.setTimeout(() => void import('@web/components/editor/doc-editor'), 1500);
@@ -230,7 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   // Quick add (T): into the open page's project, else the Inbox.
-  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickAdd, setQuickAdd] = useState(() => launchAction() === 'task');
   const pageProject = tree?.pages.find((p) => p.id === params.pageId)?.projectId ?? null;
   const pinsApi = usePins(ws ?? '');
   const { data: pins } = useQuery({ ...pinsQuery(ws ?? ''), enabled: !!ws });
@@ -268,9 +273,9 @@ export function AppShell({ children }: { children: ReactNode }) {
       value={{ openSearch: () => setCmdOpen(true), newPage: (type) => void newPage(type), newProject: () => setNewProjectThenPage(true), newTask: () => setQuickAdd(true) }}
     >
     <Tooltip.Provider>
-      <div className="flex h-dvh overflow-hidden bg-neutral">
+      <div data-print="shell" className="flex h-dvh overflow-hidden bg-neutral">
         {mode === 'full' && (
-          <aside aria-label="Sidebar" className="relative shrink-0" style={{ width }}>
+          <aside aria-label="Sidebar" data-print="hide" className="relative shrink-0" style={{ width }}>
             {body(undefined, collapseButton)}
             <ResizeHandle width={width} />
           </aside>
@@ -279,6 +284,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {mode === 'rail' && (
           <aside
             aria-label="Sidebar"
+            data-print="hide"
             className="relative z-30 flex w-13 shrink-0 flex-col items-center gap-1 py-3"
             onPointerEnter={(e) => {
               if (e.pointerType !== 'mouse') return;
@@ -357,19 +363,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           {mode === 'compact' && (
-            <header className="flex h-topbar shrink-0 items-center gap-1 bg-neutral px-2 pt-[env(safe-area-inset-top)]">
+            <header data-print="hide" className="flex h-topbar shrink-0 items-center gap-1 bg-neutral px-2 pt-[env(safe-area-inset-top)]">
               <button type="button" className={cn(railButton, 'size-11')} aria-label="Open sidebar" onClick={() => setSheet(true)}>
                 <PanelLeft aria-hidden />
               </button>
               <WorkspaceSwitcher workspaces={workspaces} current={current} className="min-w-0 flex-1" />
-              <button type="button" className={cn(railButton, 'size-11')} aria-label="Search" onClick={() => setCmdOpen(true)}>
-                <Search aria-hidden />
-              </button>
             </header>
           )}
           <main id="main" className="min-h-0 flex-1 overflow-y-auto bg-surface medium:my-2 medium:mr-2 medium:rounded-lg medium:ring-1 medium:ring-border">
             {children}
           </main>
+          {mode === 'compact' && (
+            <TabBar
+              ws={ws}
+              badge={ws && <TodayBadge ws={ws} rail />}
+              onSearch={() => setCmdOpen(true)}
+              onNewTask={() => setQuickAdd(true)}
+              onNewPage={(type) => void newPage(type)}
+            />
+          )}
         </div>
       </div>
 

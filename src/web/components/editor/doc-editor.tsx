@@ -234,6 +234,7 @@ const DocEditor = forwardRef<EditorHandle, Props>(function DocEditor({ ws, page,
       schema,
       initialContent: Array.isArray(page.content) && page.content.length ? (page.content as NoteyPartialBlock[]) : undefined,
       uploadFile: (file) => upload(ws, file),
+      domAttributes: { editor: { 'aria-label': 'Page content' } },
       pasteHandler: ({ event, editor, defaultPasteHandler }) => {
         const text = event.clipboardData?.getData('text/plain') ?? '';
         if (plainPaste.current) {
@@ -626,6 +627,9 @@ export default DocEditor;
 /** Read-only render of a stored version, for page history. */
 export function DocPreview({ content }: { content: Block[] | null }) {
   const theme = useResolvedTheme();
-  const editor = useCreateBlockNote({ schema, initialContent: content?.length ? (content as NoteyPartialBlock[]) : undefined }, [content]);
+  const editor = useCreateBlockNote(
+    { schema, initialContent: content?.length ? (content as NoteyPartialBlock[]) : undefined, domAttributes: { editor: { 'aria-label': 'Version preview' } } },
+    [content],
+  );
   return <BlockNoteView editor={editor} theme={theme} editable={false} className="notey-editor notey-preview" />;
 }

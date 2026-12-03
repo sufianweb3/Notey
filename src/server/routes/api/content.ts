@@ -17,6 +17,7 @@ import {
 import type { AppEnv, Deps } from '../../hono-env';
 import { listChanges } from '../../services/changes';
 import * as content from '../../services/content';
+import { exportPages, exportTasks } from '../../services/export';
 import type { WsCtx } from '../../services/context';
 import { readFile, uploadFile } from '../../services/files';
 import { searchPages } from '../../services/search';
@@ -120,6 +121,16 @@ export function contentRoutes(deps: Deps) {
     const info = await uploadFile(a, deps.storage, ctx(c), { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
     return c.json({ file: info }, 201);
   });
+  // Workspace export (the browser builds the zip from these).
+  r.get('/export/pages', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(await exportPages(a, ctx(c), c.req.query('after') || null));
+  });
+  r.get('/export/tasks', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ tasks: await exportTasks(a, ctx(c)) });
+  });
+
   r.get('/files/:id', async (c) => {
     const { object, headers } = await readFile(a, deps.storage, ctx(c), c.req.param('id'));
     return new Response(object.body, { headers });

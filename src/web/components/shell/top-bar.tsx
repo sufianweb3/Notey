@@ -12,7 +12,7 @@ export type Crumb = { label: string; to?: { ws: string } };
  */
 export function TopBar({ crumbs, actions, status }: { crumbs: Crumb[]; actions?: ReactNode; status?: ReactNode }) {
   return (
-    <div className="sticky top-0 z-20 flex h-topbar shrink-0 items-center gap-2 bg-surface px-3 medium:rounded-t-lg medium:px-4">
+    <div data-print="hide" className="sticky top-0 z-20 flex h-topbar shrink-0 items-center gap-2 bg-surface px-3 medium:rounded-t-lg medium:px-4">
       <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
         <ol className="flex min-w-0 items-center gap-1 text-body text-on-surface-muted">
           {crumbs.map((c, i) => {

@@ -2,8 +2,8 @@ import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, us
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { CircleAlert, Star } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CircleAlert, GripVertical, Star } from 'lucide-react';
+import type { KeyboardEventHandler, PointerEventHandler, ReactNode } from 'react';
 import type { PinItem, PinType } from '@shared/schemas';
 import { PinCard } from '@web/components/pins/pin-card';
 import { SkeletonRows } from '@web/components/shell/route-states';
@@ -11,6 +11,7 @@ import { TopBar } from '@web/components/shell/top-bar';
 import { TaskRow } from '@web/components/tasks/task-row';
 import { Button } from '@web/components/ui/button';
 import { errorMessage } from '@web/lib/api';
+import { cn } from '@web/lib/cn';
 import { treeQuery } from '@web/lib/content';
 import { workspacesQuery } from '@web/lib/queries';
 import { pinsQuery, usePins } from '@web/lib/tasks';
@@ -26,17 +27,34 @@ const SECTIONS: { type: PinType; label: string }[] = [
   { type: 'project', label: 'Projects' },
 ];
 
-function Sortable({ id, children }: { id: string; children: ReactNode }) {
-  const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id });
+/**
+ * A pin you can drag anywhere with a pointer, or reorder from the keyboard
+ * with its grip (Space, arrows, Space). The card's own links and checkboxes
+ * stay ordinary controls: the wrapper isn't one.
+ */
+function Sortable({ id, label, card, children }: { id: string; label: string; card?: boolean; children: ReactNode }) {
+  const { setNodeRef, setActivatorNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({ id });
   return (
     <div
       ref={setNodeRef}
-      {...attributes}
-      {...listeners}
+      onPointerDown={listeners?.onPointerDown as PointerEventHandler | undefined}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined, transition }}
-      className={isDragging ? 'relative z-10 opacity-80' : undefined}
+      className={cn('group/pin relative', isDragging && 'z-10 opacity-80')}
     >
       {children}
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        {...attributes}
+        onKeyDown={listeners?.onKeyDown as KeyboardEventHandler | undefined}
+        aria-label={`Reorder ${label}`}
+        className={cn(
+          'absolute grid cursor-grab place-items-center rounded-sm text-on-surface-subtle pointer-hover:opacity-0 pointer-hover:group-hover/pin:opacity-100 focus-visible:opacity-100',
+          card ? 'top-1 right-1 size-6' : 'top-1/2 -left-5 h-8 w-4 -translate-y-1/2',
+        )}
+      >
+        <GripVertical className="size-3.5" strokeWidth={1.5} aria-hidden />
+      </button>
     </div>
   );
 }
@@ -103,7 +121,7 @@ function ImportantView() {
                     {type === 'task' ? (
                       <ul className="flex flex-col">
                         {items.map((p) => (
-                          <Sortable key={p.id} id={p.id}>
+                          <Sortable key={p.id} id={p.id} label={p.title || 'task'}>
                             {p.task && <TaskRow ws={ws} task={p.task} showProject />}
                           </Sortable>
                         ))}
@@ -111,7 +129,7 @@ function ImportantView() {
                     ) : (
                       <div className="grid grid-cols-2 gap-3 medium:grid-cols-3 large:grid-cols-4">
                         {items.map((p) => (
-                          <Sortable key={p.id} id={p.id}>
+                          <Sortable key={p.id} id={p.id} label={p.title || 'Untitled'} card>
                             <PinCard ws={ws} pin={p} projectName={projectName(p.projectId)} />
                           </Sortable>
                         ))}

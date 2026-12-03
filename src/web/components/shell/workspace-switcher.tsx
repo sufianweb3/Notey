@@ -53,15 +53,16 @@ export function WorkspaceSwitcher({
             'transition-colors duration-(--duration-micro) ease-out hover:bg-border/70 data-[state=open]:bg-border/70',
             className,
           )}
-          aria-label={`Workspace: ${current?.name ?? 'none'}. Switch workspace`}
         >
           {current && <WorkspaceGlyph name={current.name} icon={current.icon} selected className={glyphOnly ? 'size-7 text-label' : undefined} />}
+          {glyphOnly && <span className="sr-only">{current?.name ?? 'Choose a workspace'}</span>}
           {!glyphOnly && (
             <>
               <span className="min-w-0 flex-1 truncate">{current?.name ?? 'Choose a workspace'}</span>
               <ChevronsUpDown className="size-4 shrink-0 text-on-surface-subtle" strokeWidth={1.5} aria-hidden />
             </>
           )}
+          <span className="sr-only">: Switch workspace</span>
         </M.Trigger>
         <M.Portal>
           <M.Content

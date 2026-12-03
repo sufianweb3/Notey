@@ -31,11 +31,8 @@ jobs:
       - run: pnpm design:lint
       # Web, Node and Worker bundles (the Worker build is a wrangler dry run, no account needed).
       - run: pnpm build
-      - name: Main chunk stays under 250 KB gzip (CLAUDE.md rule 9)
-        run: |
-          size=$(gzip -c dist/web/assets/index-*.js | wc -c)
-          echo "main chunk: $((size / 1024)) KB gzip"
-          test "$size" -lt 256000
+      - name: Performance budget (CLAUDE.md rule 9)
+        run: pnpm budget
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

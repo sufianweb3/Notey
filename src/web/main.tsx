@@ -6,6 +6,7 @@ import { RouteError, RoutePending } from './components/shell/route-states';
 import { ApiError } from './lib/api';
 import { setNavigator } from './lib/page-titles';
 import { applyTheme, PREF, type ThemePref } from './lib/prefs';
+import { registerServiceWorker } from './lib/pwa';
 import { routeTree } from './routeTree.gen';
 import './styles/globals.css';
 
@@ -52,3 +53,5 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+void registerServiceWorker();

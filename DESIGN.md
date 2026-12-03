@@ -190,6 +190,7 @@ Principles: at most 3 sizes in any one UI region. Weights 400 / 500 / 600 only. 
 | large | 1200 and up | Full sidebar. AI panel docks beside the content |
 
 - Touch targets are at least 44 x 44 on touch and 24 x 24 with a pointer. Use `100dvh` shells, `viewport-fit=cover` and safe-area insets for the tab bar. Never disable zoom.
+- **Compact tab bar:** 56 px (`tabbar`) plus the bottom safe area, on `neutral` (translucent with blur where allowed, solid under reduced transparency), hairline `border` on top. Tabs are icon over a `meta` label, `on-surface-muted`; the current tab is `on-surface` with a heavier stroke. Tasks carries the lime today badge. **+** is a 40 px `primary` circle that opens a bottom sheet: Task, Doc, Canvas, Mindmap, each with a one-line hint. The bar steps aside while the keyboard is up (any text field or the editor has focus). The compact top bar keeps the projects sheet and the workspace switcher; Search lives in the tab bar. Toasts sit above the bar.
 
 ### Screens
 
@@ -347,6 +348,13 @@ Rules: no animation on `⌘K` open via keyboard after the first time in a sessio
 
 Sentence case. Buttons are verb + object. No "please", no "Oops", no exclamation marks. Errors say what happened and how to fix it: "Couldn't save. Check your connection and try again." Terms: workspace, project, folder, page, task, pin, Important, Trash, token. Never "note" and "doc" for the same thing: the page type is **Doc**, and a "note" is just how users talk. Fixtures use realistic, diverse names (Rafi, Nadia, Mei, Tomás) and real-looking work, never lorem ipsum.
 
+## App icon, print and data
+
+- **App icon:** charcoal (`primary`) square, lime (`accent`) "N". Rounded for the favicon and the standard icons, full-bleed with the N in the safe zone for maskable and Apple touch icons (`pnpm icons` renders them from `scripts/icons.ts`).
+- **Print / Save as PDF** (doc ⋯ menu): the page alone. Shell, top bar, tab bar, toasts and editor handles are hidden; colours are always the light theme; blocks avoid breaking across pages and headings stay with what follows.
+- **Settings › Import & export:** Export is one secondary button with a thin `primary` progress bar and a live label. Import is a dashed drop zone with Choose files / Choose folder, then a review card (what will be created, what's skipped and why, where it goes), then the same progress bar, then a result card with Go to and Import more. Errors say what to do next.
+- **New version:** a toast that stays until you act, "A new version of Notey is ready." with Reload. Nothing reloads by itself.
+
 ## AI surfaces
 
 - **Ask AI** leads the selection toolbar (Sparkle + "Ask AI"), shown only when text is selected. Its menu: Improve writing, Fix spelling and grammar, Make shorter, Make longer, Change tone…, Translate…, Summarize, Make a table, Extract tasks, Ask anything…. Results appear in a floating card at the bottom of the viewport (level 3, `surface-overlay`, max width `doc`), so the selection stays visible.
@@ -381,9 +389,8 @@ No gradients or glow for AI. Under reduced motion, the pulse becomes static text
 
 ## Known Gaps
 
+- Doc checklist boxes (BlockNote's) have no accessible name; screen readers announce "checkbox" followed by the item text. Adding a name from outside makes ProseMirror re-render them in a loop, so it needs a custom checklist block. Task blocks are named.
 - No increased-contrast palette values yet beyond the border/text rules above.
-- App icon and favicon not designed yet (start: charcoal rounded square, lime "N").
-- Print stylesheet for PDF export to be defined in M6.
 - Editor colour picker maps BlockNote's colour names to the four allowed text colours (gray, green → olive `accent-ink`, orange → amber `warning`, red → `error`) and two highlights (yellow → `accent-wash`, gray wash). The mapping lives in `src/web/components/editor/editor.css`.
 - Inline equations are edited through a native prompt for now; a proper inline popover is still to design.
 - Inter and JetBrains Mono are not bundled yet (licence question in PRD §14), so the system font shows.

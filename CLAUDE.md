@@ -66,6 +66,8 @@ pnpm deploy:gateway    # D1 gateway Worker for Vercel (wrangler.gateway.jsonc)
 pnpm build:vercel      # writes .vercel/output (Vercel runs this as its build command)
 pnpm smoke <url>       # smoke test a deploy; --full also claims a fresh instance (then reset it)
 pnpm start             # run the built Node server (dist/server/node.mjs)
+pnpm budget            # bundle budget + lazy-engine check (after pnpm build:web)
+pnpm icons             # re-render the app icons in public/icons
 pnpm design:lint       # npx @google/design.md lint DESIGN.md
 pnpm design:tokens     # export DESIGN.md tokens -> src/web/styles/tokens.css
 ```

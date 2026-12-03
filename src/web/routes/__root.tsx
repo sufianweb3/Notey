@@ -19,6 +19,8 @@ function Root() {
       <Toaster
         position="bottom-center"
         duration={4000}
+        // Clear of the compact tab bar (DESIGN.md § Layout).
+        mobileOffset={{ bottom: 'calc(var(--spacing-tabbar) + env(safe-area-inset-bottom) + var(--spacing-3))' }}
         toastOptions={{
           className: '!bg-surface-overlay !text-on-surface !ring-1 !ring-border !shadow-2 !border-0 !rounded-lg !font-sans',
         }}

@@ -102,6 +102,13 @@
   border-left: 2px solid var(--color-border-strong);
   color: var(--color-on-surface-muted);
 }
+.notey-editor [data-content-type='checkListItem'] input[type='checkbox'] {
+  /* Big enough to hit (DESIGN.md § Accessibility: 24 px target with its spacing). */
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+  margin-inline: var(--spacing-1);
+  accent-color: var(--color-primary);
+}
 .notey-editor [data-content-type='checkListItem'][data-checked='true'] .bn-inline-content {
   color: var(--color-on-surface-subtle);
 }

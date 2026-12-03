@@ -1,0 +1,2 @@
+# Cloudflare: the one secret Notey needs. 32+ random bytes, base64 (openssl rand -base64 32).
+NOTEY_SECRET=

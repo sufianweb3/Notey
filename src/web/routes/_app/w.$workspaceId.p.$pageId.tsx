@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-router';
-import { ClipboardCopy, CloudOff, Ellipsis, FileImage, History, ListTree, ScrollText, Sparkle, Star, TriangleAlert } from 'lucide-react';
+import { ClipboardCopy, CloudOff, Ellipsis, FileImage, History, ListTree, Printer, ScrollText, Sparkle, Star, TriangleAlert } from 'lucide-react';
 import { setAiPanel, useAiPanel, useAiStatus } from '@web/lib/ai';
 import { DropdownMenu, Popover } from 'radix-ui';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -151,7 +151,9 @@ function PageView() {
             },
             { label: 'Replace from outline…', icon: <ListTree />, onSelect: () => setOutlineOpen(true) },
           ]
-        : undefined;
+        : p.type === 'doc'
+          ? [{ label: 'Print or save as PDF', icon: <Printer />, onSelect: () => window.print() }]
+          : undefined;
 
   function act(a: ItemAction) {
     switch (a) {

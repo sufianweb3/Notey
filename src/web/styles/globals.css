@@ -70,6 +70,7 @@
   --spacing-nav: 30px;
   --spacing-row: 36px;
   --spacing-topbar: 44px;
+  --spacing-tabbar: 56px;
   --spacing-sidebar: 248px;
   --spacing-doc: 720px;
   /* Room left of the doc text for BlockNote's drag handle and + button. */
@@ -94,7 +95,8 @@
 }
 
 /* Dark: swap roles. Raised surfaces get lighter; lime becomes the action colour. */
-@media (prefers-color-scheme: dark) {
+/* Screen only: printing is always on light paper (PDF export). */
+@media screen and (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
     --color-primary: var(--color-primary-dark);
@@ -119,28 +121,30 @@
     --shadow-3: none;
   }
 }
-:root[data-theme='dark'] {
-  color-scheme: dark;
-  --color-primary: var(--color-primary-dark);
-  --color-on-primary: var(--color-on-primary-dark);
-  --color-primary-hover: var(--color-accent-hover);
-  --color-neutral: var(--color-neutral-dark);
-  --color-surface: var(--color-surface-dark);
-  --color-surface-raised: var(--color-surface-raised-dark);
-  --color-surface-overlay: var(--color-surface-overlay-dark);
-  --color-on-surface: var(--color-on-surface-dark);
-  --color-on-surface-muted: var(--color-on-surface-muted-dark);
-  --color-on-surface-subtle: var(--color-on-surface-subtle-dark);
-  --color-border: var(--color-border-dark);
-  --color-border-strong: var(--color-border-strong-dark);
-  --color-error: var(--color-error-dark);
-  --color-on-error: var(--color-on-primary-dark);
-  --color-warning: var(--color-warning-dark);
-  --color-accent-ink: var(--color-accent);
-  --color-success: var(--color-accent);
-  --color-accent-wash: color-mix(in oklab, var(--color-accent) 16%, var(--color-surface-dark));
-  --shadow-2: none;
-  --shadow-3: none;
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --color-primary: var(--color-primary-dark);
+    --color-on-primary: var(--color-on-primary-dark);
+    --color-primary-hover: var(--color-accent-hover);
+    --color-neutral: var(--color-neutral-dark);
+    --color-surface: var(--color-surface-dark);
+    --color-surface-raised: var(--color-surface-raised-dark);
+    --color-surface-overlay: var(--color-surface-overlay-dark);
+    --color-on-surface: var(--color-on-surface-dark);
+    --color-on-surface-muted: var(--color-on-surface-muted-dark);
+    --color-on-surface-subtle: var(--color-on-surface-subtle-dark);
+    --color-border: var(--color-border-dark);
+    --color-border-strong: var(--color-border-strong-dark);
+    --color-error: var(--color-error-dark);
+    --color-on-error: var(--color-on-primary-dark);
+    --color-warning: var(--color-warning-dark);
+    --color-accent-ink: var(--color-accent);
+    --color-success: var(--color-accent);
+    --color-accent-wash: color-mix(in oklab, var(--color-accent) 16%, var(--color-surface-dark));
+    --shadow-2: none;
+    --shadow-3: none;
+  }
 }
 
 /* Increased contrast: borders strengthen, muted text becomes body text. */
@@ -149,6 +153,26 @@
     --color-border: var(--color-border-strong);
     --color-on-surface-muted: var(--color-on-surface);
     --color-on-surface-subtle: var(--color-on-surface);
+  }
+}
+
+/* Forced colours (Windows High Contrast): backgrounds are dropped, so state
+   that fills show (selected nav, pressed toggles, progress) gets an outline. */
+@media (forced-colors: active) {
+  [aria-current='page'],
+  [aria-pressed='true'],
+  [aria-selected='true'],
+  [data-state='checked'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [role='progressbar'] > div {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .tab-bar,
+  .peek-panel {
+    backdrop-filter: none;
   }
 }
 
@@ -241,6 +265,23 @@
 /* Hover styles only for a real pointer; touch gets always-visible controls (DESIGN.md § Do's). */
 @custom-variant pointer-hover (@media (hover: hover) and (pointer: fine));
 
+/* Compact tab bar (DESIGN.md § Layout): neutral, translucent where allowed. */
+.tab-bar {
+  background: var(--color-neutral);
+}
+@supports (backdrop-filter: blur(1px)) {
+  .tab-bar {
+    background: color-mix(in oklab, var(--color-neutral) 88%, transparent);
+    backdrop-filter: blur(20px) saturate(1.3);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .tab-bar {
+    background: var(--color-neutral);
+    backdrop-filter: none;
+  }
+}
+
 /* Rail peek panel: the one sidebar surface allowed to be translucent. */
 .peek-panel {
   background: var(--color-neutral);
@@ -312,5 +353,53 @@
   }
   &[data-state='closed'] {
     animation: slide-out-bottom 200ms var(--ease-drawer);
+  }
+}
+
+/* Print / Save as PDF (PRD §6.12): the page alone, on light paper. */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+  html,
+  body {
+    background: none !important;
+  }
+  [data-print='hide'],
+  [data-sonner-toaster],
+  .bn-side-menu,
+  .bn-formatting-toolbar,
+  .bn-suggestion-menu {
+    display: none !important;
+  }
+  [data-print='shell'],
+  [data-print='shell'] > div,
+  #main {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: none !important;
+  }
+  #main article {
+    max-width: none;
+    padding: 0;
+  }
+  a {
+    color: inherit;
+  }
+  pre,
+  table,
+  img,
+  figure,
+  blockquote {
+    break-inside: avoid;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
   }
 }
